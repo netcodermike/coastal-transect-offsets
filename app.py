@@ -25,6 +25,7 @@ def analyze(data):
     if not isinstance(raw, list) or not 1 <= len(raw) <= 1000:
         raise ValueError("enter 1 through 1000 observation points")
 
+    distances = {}
     readings = []
     seen = set()
     for point in raw:
@@ -39,6 +40,7 @@ def analyze(data):
         delta_east, delta_north = p_east - start_east, p_north - start_north
         station = unit_east * delta_east + unit_north * delta_north
         offset = unit_east * delta_north - unit_north * delta_east
+        distances[name] = round(hypot(offset, max(-station, station - length, 0)), 3)
         reported_station = round(station, 3)
         reach = "within"
         if reported_station < 0:
@@ -50,7 +52,7 @@ def analyze(data):
                          "projection_east_m": round(start_east + station * unit_east, 3),
                          "projection_north_m": round(start_north + station * unit_north, 3)})
 
-    return {"transect_length_m": end_station, "point_count": len(readings),
+    return {"segment_distances_m": distances, "transect_length_m": end_station, "point_count": len(readings),
             "points_outside_segment": sum(point["reach"] != "within" for point in readings),
             "readings": readings}
 
@@ -60,7 +62,7 @@ if __name__ == "__main__":
     import sys
     try:
         path, = sys.argv[1:]
-        result = analyze(json.loads(Path(path).read_text(encoding="utf-8")))
+        result = analyze(json.loads(Path(path).read_text(encoding="utf-8-sig")))
         print(json.dumps(result, ensure_ascii=True, allow_nan=False))
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError) as error:
         print(f"Invalid input: {error}", file=sys.stderr)
